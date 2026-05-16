@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matriz de Decision Ponderada - Pet App</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0e0c;
+    --surface: #1a1815;
+    --surface2: #242018;
+    --border: #2e2a22;
+    --accent: #f0a500;
+    --accent2: #e06b1f;
+    --accent-glow: rgba(240,165,0,0.18);
+    --text: #f2ede4;
+    --text-muted: #8a8070;
+    --text-dim: #5a5248;
+    --green: #4caf7d;
+    --red: #e05555;
+    --winner: #f0a500;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* BG texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 10% 20%, rgba(240,165,0,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 90% 80%, rgba(224,107,31,0.05) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 60px 24px 100px;
+  }
+
+  /* HEADER */
+  .header {
+    margin-bottom: 56px;
+  }
+  .header-tag {
+    display: inline-block;
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-glow);
+    border: 1px solid rgba(240,165,0,0.25);
+    padding: 6px 14px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+  }
+  .header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .header h1 span {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .header p {
+    margin-top: 14px;
+    color: var(--text-muted);
+    font-size: 15px;
+    font-weight: 300;
+    max-width: 480px;
+    line-height: 1.65;
+  }
+
+  /* SECTIONS */
+  .section {
+    margin-bottom: 40px;
+  }
+  .section-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: #3a3428; }
+
+  /* CRITERIA LIST */
+  .criteria-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .criterion-row {
+    display: grid;
+    grid-template-columns: 1fr 200px 48px;
+    gap: 12px;
+    align-items: center;
+    animation: fadeSlide 0.3s ease;
+  }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .input-field {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+    width: 100%;
+  }
+  .input-field:focus {
+    border-color: var(--accent);
+    background: #1e1c17;
+  }
+  .input-field::placeholder { color: var(--text-dim); }
+
+  /* WEIGHT SLIDER */
+  .weight-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .weight-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    min-width: 22px;
+    text-align: center;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--bg), 0 0 12px rgba(240,165,0,0.4);
+    cursor: pointer;
+    transition: box-shadow 0.2s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 0 3px var(--bg), 0 0 20px rgba(240,165,0,0.6);
+  }
+
+  /* DELETE BUTTON */
+  .btn-delete {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .btn-delete:hover {
+    background: rgba(224,85,85,0.1);
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .btn-delete svg { width: 14px; height: 14px; }
+
+  /* ADD BUTTON */
+  .btn-add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 1px dashed var(--border);
+    color: var(--text-muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 10px;
+  }
+  .btn-add:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-glow);
+  }
+  .btn-add svg { width: 14px; height: 14px; }
+
+  /* ALTERNATIVES */
+  .alts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .alt-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    position: relative;
+    transition: border-color 0.2s;
+    animation: fadeSlide 0.3s ease;
+  }
+  .alt-card:hover { border-color: #3a3428; }
+  .alt-card .input-field {
+    background: transparent;
+    border-color: transparent;
+    padding: 6px 4px;
+    font-weight: 500;
+  }
+  .alt-card .input-field:focus { border-color: var(--accent); background: var(--surface); }
+  .alt-card .btn-delete {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 28px;
+    height: 28px;
+  }
+  .alt-card-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--accent-glow);
+    border: 1px solid rgba(240,165,0,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+  .alt-card-icon svg { width: 18px; height: 18px; stroke: var(--accent); }
+
+  /* MATRIX TABLE */
+  .matrix-wrap {
+    overflow-x: auto;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--surface);
+  }
+  thead th {
+    padding: 16px 20px;
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--surface2);
+    text-align: left;
+    white-space: nowrap;
+  }
+  thead th:first-child { border-radius: 16px 0 0 0; }
+  thead th:last-child { border-radius: 0 16px 0 0; }
+  tbody tr {
+    border-top: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  tbody tr:hover { background: rgba(240,165,0,0.03); }
+  tbody td {
+    padding: 14px 20px;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .td-criterion { color: var(--text-muted); font-size: 13px; }
+  .td-weight {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    color: var(--accent);
+    font-size: 15px;
+  }
+
+  /* SCORE CELL */
+  .score-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .score-dots {
+    display: flex;
+    gap: 3px;
+  }
+  .score-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .score-dot.filled {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 6px rgba(240,165,0,0.4);
+  }
+  .score-num {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    min-width: 16px;
+  }
+
+  /* RESULTS */
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+  .result-card.winner {
+    border-color: rgba(240,165,0,0.4);
+    background: linear-gradient(135deg, rgba(240,165,0,0.08), var(--surface));
+    box-shadow: 0 0 40px rgba(240,165,0,0.1);
+  }
+  .result-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--border);
+    transition: background 0.3s;
+  }
+  .result-card.winner::before {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .result-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    margin-bottom: 8px;
+    line-height: 1.3;
+  }
+  .winner-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-glow);
+    border: 1px solid rgba(240,165,0,0.25);
+    padding: 3px 8px;
+    border-radius: 20px;
+    margin-bottom: 14px;
+  }
+  .result-score {
+    font-family: 'Syne', sans-serif;
+    font-size: 48px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+  .winner .result-score {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .result-bar-track {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .result-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--border);
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .winner .result-bar-fill {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .result-max {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  /* BREAKDOWN */
+  .breakdown {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .breakdown-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .breakdown-row span:last-child {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  /* RESET BUTTON */
+  .btn-reset {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-reset:hover {
+    border-color: var(--text-muted);
+    color: var(--text);
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* SCALE LEGEND */
+  .scale-legend {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .scale-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .scale-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.2;
+  }
+  .scale-dot.s2 { opacity: 0.4; }
+  .scale-dot.s3 { opacity: 0.6; }
+  .scale-dot.s4 { opacity: 0.8; }
+  .scale-dot.s5 { opacity: 1; }
+
+  @media (max-width: 640px) {
+    .criterion-row {
+      grid-template-columns: 1fr 48px;
+    }
+    .weight-wrap { display: none; }
+    .criterion-row .weight-wrap { display: flex; }
+    .criterion-row {
+      grid-template-columns: 1fr 160px 36px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-tag">Herramienta de analisis</div>
+    <h1>Matriz de Decision<br><span>Ponderada</span></h1>
+    <p>Ajusta criterios, pesos y puntajes en tiempo real. La matriz calcula los resultados automaticamente.</p>
+  </div>
+
+  <!-- CRITERIOS -->
+  <div class="section">
+    <div class="section-label">01 Criterios de Evaluacion</div>
+    <div class="card">
+      <div class="criteria-list" id="criteria-list"></div>
+      <button class="btn-add" onclick="addCriterion()">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Agregar criterio
+      </button>
+    </div>
+  </div>
+
+  <!-- ALTERNATIVAS -->
+  <div class="section">
+    <div class="section-label">02 Alternativas</div>
+    <div class="alts-grid" id="alts-grid"></div>
+    <button class="btn-add" style="margin-top:12px" onclick="addAlternative()">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Agregar alternativa
+    </button>
+  </div>
+
+  <!-- MATRIX -->
+  <div class="section">
+    <div class="toolbar">
+      <div class="section-label" style="margin-bottom:0">03 Evaluacion de Puntajes</div>
+      <div class="scale-legend">
+        <div class="scale-item"><div class="scale-dot s1"></div>1 Muy bajo</div>
+        <div class="scale-item"><div class="scale-dot s2"></div>2 Bajo</div>
+        <div class="scale-item"><div class="scale-dot s3"></div>3 Medio</div>
+        <div class="scale-item"><div class="scale-dot s4"></div>4 Alto</div>
+        <div class="scale-item"><div class="scale-dot s5"></div>5 Muy alto</div>
+      </div>
+    </div>
+    <div class="matrix-wrap">
+      <table id="matrix-table"></table>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="section">
+    <div class="toolbar">
+      <div class="section-label" style="margin-bottom:0">04 Resultados Finales</div>
+      <button class="btn-reset" onclick="resetAll()">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
+        Reiniciar
+      </button>
+    </div>
+    <div class="results-grid" id="results-grid"></div>
+  </div>
+
+</div>
+
+<script>
+  const DEFAULT_STATE = {
+    criteria: [
+      { id: 1, name: 'Viabilidad', weight: 5 },
+      { id: 2, name: 'Impacto en el mercado', weight: 5 },
+      { id: 3, name: 'Diferenciacion', weight: 4 },
+    ],
+    alternatives: [
+      { id: 1, name: 'Cuidado integral de mascotas' },
+      { id: 2, name: 'Red de servicios para mascotas' },
+      { id: 3, name: 'Comunidad y bienestar animal' },
+    ],
+    scores: {
+      '1-1': 4, '1-2': 5, '1-3': 3,
+      '2-1': 3, '2-2': 5, '2-3': 3,
+      '3-1': 3, '3-2': 5, '3-3': 3,
+    }
+  };
+
+  let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  let nextId = 10;
+
+  function scoreKey(cId, aId) { return `${cId}-${aId}`; }
+
+  function getScore(cId, aId) {
+    return state.scores[scoreKey(cId, aId)] || 1;
+  }
+
+  function setScore(cId, aId, val) {
+    state.scores[scoreKey(cId, aId)] = val;
+    render();
+  }
+
+  function calcResult(alt) {
+    return state.criteria.reduce((sum, c) => {
+      return sum + (getScore(c.id, alt.id) * c.weight);
+    }, 0);
+  }
+
+  function maxPossible() {
+    return state.criteria.reduce((sum, c) => sum + c.weight * 5, 0);
+  }
+
+  // ---- CRITERIA ----
+  function renderCriteria() {
+    const list = document.getElementById('criteria-list');
+    list.innerHTML = '';
+    state.criteria.forEach(c => {
+      const row = document.createElement('div');
+      row.className = 'criterion-row';
+      row.innerHTML = `
+        <input class="input-field" type="text" value="${c.name}" placeholder="Nombre del criterio"
+          oninput="updateCriterionName(${c.id}, this.value)">
+        <div class="weight-wrap">
+          <input type="range" min="1" max="10" value="${c.weight}"
+            oninput="updateWeight(${c.id}, this.value); this.parentElement.querySelector('.weight-value').textContent = this.value">
+          <div class="weight-value">${c.weight}</div>
+        </div>
+        <button class="btn-delete" onclick="deleteCriterion(${c.id})">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      `;
+      list.appendChild(row);
+    });
+  }
+
+  function updateCriterionName(id, val) {
+    state.criteria.find(c => c.id === id).name = val;
+    renderMatrix();
+    renderResults();
+  }
+
+  function updateWeight(id, val) {
+    state.criteria.find(c => c.id === id).weight = parseInt(val);
+    renderMatrix();
+    renderResults();
+  }
+
+  function deleteCriterion(id) {
+    if (state.criteria.length <= 1) return;
+    state.criteria = state.criteria.filter(c => c.id !== id);
+    render();
+  }
+
+  function addCriterion() {
+    const id = ++nextId;
+    state.criteria.push({ id, name: 'Nuevo criterio', weight: 3 });
+    state.alternatives.forEach(a => { state.scores[scoreKey(id, a.id)] = 3; });
+    render();
+  }
+
+  // ---- ALTERNATIVES ----
+  function renderAlternatives() {
+    const grid = document.getElementById('alts-grid');
+    grid.innerHTML = '';
+    state.alternatives.forEach((a, idx) => {
+      const card = document.createElement('div');
+      card.className = 'alt-card';
+      card.innerHTML = `
+        <div class="alt-card-icon">
+          <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
+            <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+            <line x1="9" y1="9" x2="9.01" y2="9"/>
+            <line x1="15" y1="9" x2="15.01" y2="9"/>
+          </svg>
+        </div>
+        <input class="input-field" type="text" value="${a.name}" placeholder="Nombre de la alternativa"
+          oninput="updateAltName(${a.id}, this.value)">
+        ${state.alternatives.length > 1 ? `
+        <button class="btn-delete" onclick="deleteAlternative(${a.id})">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>` : ''}
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function updateAltName(id, val) {
+    state.alternatives.find(a => a.id === id).name = val;
+    renderMatrix();
+    renderResults();
+  }
+
+  function deleteAlternative(id) {
+    if (state.alternatives.length <= 1) return;
+    state.alternatives = state.alternatives.filter(a => a.id !== id);
+    render();
+  }
+
+  function addAlternative() {
+    const id = ++nextId;
+    state.alternatives.push({ id, name: 'Nueva alternativa' });
+    state.criteria.forEach(c => { state.scores[scoreKey(c.id, id)] = 3; });
+    render();
+  }
+
+  // ---- MATRIX ----
+  function renderMatrix() {
+    const table = document.getElementById('matrix-table');
+    let html = '<thead><tr><th>Criterio</th><th>Peso</th>';
+    state.alternatives.forEach(a => {
+      html += `<th>${a.name}</th>`;
+    });
+    html += '</tr></thead><tbody>';
+
+    state.criteria.forEach(c => {
+      html += `<tr>
+        <td class="td-criterion">${c.name}</td>
+        <td class="td-weight">${c.weight}</td>`;
+      state.alternatives.forEach(a => {
+        const sc = getScore(c.id, a.id);
+        let dots = '';
+        for (let i = 1; i <= 5; i++) {
+          dots += `<div class="score-dot ${i <= sc ? 'filled' : ''}" onclick="setScore(${c.id}, ${a.id}, ${i})"></div>`;
+        }
+        html += `<td>
+          <div class="score-cell">
+            <div class="score-dots">${dots}</div>
+            <div class="score-num">${sc}</div>
+          </div>
+        </td>`;
+      });
+      html += '</tr>';
+    });
+
+    html += '</tbody>';
+    table.innerHTML = html;
+  }
+
+  // ---- RESULTS ----
+  function renderResults() {
+    const grid = document.getElementById('results-grid');
+    const maxP = maxPossible();
+    const results = state.alternatives.map(a => ({
+      ...a,
+      score: calcResult(a),
+      breakdown: state.criteria.map(c => ({
+        name: c.name,
+        score: getScore(c.id, a.id),
+        weight: c.weight,
+        sub: getScore(c.id, a.id) * c.weight
+      }))
+    })).sort((a, b) => b.score - a.score);
+
+    const winnerScore = results[0]?.score;
+    grid.innerHTML = '';
+
+    results.forEach((r, idx) => {
+      const isWinner = r.score === winnerScore;
+      const pct = maxP > 0 ? (r.score / maxP * 100).toFixed(1) : 0;
+      const barW = maxP > 0 ? (r.score / maxP * 100) : 0;
+
+      const breakdown = r.breakdown.map(b =>
+        `<div class="breakdown-row"><span>${b.name} (${b.score}x${b.weight})</span><span>${b.sub}</span></div>`
+      ).join('');
+
+      const card = document.createElement('div');
+      card.className = `result-card ${isWinner ? 'winner' : ''}`;
+      card.innerHTML = `
+        ${isWinner ? '<div class="winner-tag">Ganador</div>' : ''}
+        <div class="result-name">${r.name}</div>
+        <div class="result-score">${r.score}</div>
+        <div class="result-bar-track">
+          <div class="result-bar-fill" style="width: 0%" data-target="${barW}"></div>
+        </div>
+        <div class="result-max">${pct}% del maximo (${maxP} pts)</div>
+        <div class="breakdown">${breakdown}</div>
+      `;
+      grid.appendChild(card);
+
+      // Animate bar
+      requestAnimationFrame(() => {
+        const fill = card.querySelector('.result-bar-fill');
+        if (fill) fill.style.width = barW + '%';
+      });
+    });
+  }
+
+  function render() {
+    renderCriteria();
+    renderAlternatives();
+    renderMatrix();
+    renderResults();
+  }
+
+  function resetAll() {
+    state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    render();
+  }
+
+  render();
+</script>
+</body>
+</html>
